@@ -107,8 +107,10 @@ function sanitizeSlug(raw: unknown): string {
     .trim()
     .toLowerCase()
     .replace(/^\/+|\/+$/g, '')
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-');
+    .replace(/[^a-z0-9/-]/g, '-')
+    .replace(/\/+/g, '/')
+    .replace(/-+/g, '-')
+    .replace(/^\/+|\/+$/g, '');
 }
 
 function sanitizeParams(raw: unknown): EndpointParam[] {
@@ -302,8 +304,8 @@ async function startServer() {
       res.status(400).json({ error: 'Endpoint name is required (max 80 chars).' });
       return;
     }
-    if (!slug || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) {
-      res.status(400).json({ error: 'Slug must be 2–63 lowercase alphanumeric characters or hyphens.' });
+    if (!slug || !/^[a-z0-9](?:[a-z0-9/-]{0,61}[a-z0-9])?$/.test(slug) || slug.includes('//')) {
+      res.status(400).json({ error: 'Slug must be 2–63 lowercase alphanumeric characters, hyphens, or slashes.' });
       return;
     }
     if (!VALID_METHODS.has(method)) {
@@ -395,7 +397,7 @@ async function startServer() {
     if (target.mode !== 'native') {
       if (typeof body.slug === 'string') {
         const nextSlug = sanitizeSlug(body.slug);
-        if (!nextSlug || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(nextSlug)) {
+        if (!nextSlug || !/^[a-z0-9](?:[a-z0-9/-]{0,61}[a-z0-9])?$/.test(nextSlug) || nextSlug.includes('//')) {
           res.status(400).json({ error: 'Invalid slug format.' });
           return;
         }
@@ -550,20 +552,21 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  // Live API Gateway Execution (/api/v1/:slug)
-  app.options('/api/v1/:slug', (_req, res) => {
+  // Live API Gateway Execution (/api/v1/*)
+  app.options('/api/v1/*', (_req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key, Authorization');
     res.status(204).end();
   });
 
-  app.all('/api/v1/:slug', async (req, res) => {
+  app.all('/api/v1/*', async (req, res) => {
     const startedAt = performance.now();
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key, Authorization');
 
-    const slug = sanitizeSlug(req.params.slug);
+    const rawWildcard = (req.params as Record<string, string>)[0] || '';
+    const slug = sanitizeSlug(rawWildcard);
     const method = req.method.toUpperCase() as HttpMethod;
     const store = getStore();
 
@@ -573,7 +576,11 @@ async function startServer() {
       return;
     }
 
-    const endpoint = slugMatches.find((ep) => ep.method === method);
+    const endpoint =
+      slugMatches.find((ep) => ep.method === method) ??
+      (method === 'POST'
+        ? slugMatches.find((ep) => ep.mode === 'native' && ['search', 'suggest', 'filter'].includes(ep.slug))
+        : undefined);
     if (!endpoint) {
       res.status(405).json({
         error: `Method ${method} not allowed for /api/v1/${slug}. Expected ${slugMatches.map((e) => e.method).join(', ')}.`,
@@ -584,7 +591,8 @@ async function startServer() {
     let matchedKey: StoredApiKey | null = null;
     if (endpoint.authRequired) {
       const headerKey = req.header('x-api-key')?.trim() || '';
-      const queryKey = typeof req.query.apikey === 'string' ? req.query.apikey.trim() : '';
+      const rawQueryKey = req.query.apikey ?? req.query.apiKey ?? req.query.api_key;
+      const queryKey = typeof rawQueryKey === 'string' ? rawQueryKey.trim() : '';
       const bearerRaw = getBearerToken(req);
       const bearerKey = bearerRaw.startsWith('rg_') ? bearerRaw : '';
       const rawKey = headerKey || queryKey || bearerKey;

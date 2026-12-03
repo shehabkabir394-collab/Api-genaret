@@ -29,7 +29,9 @@ export function ApiKeysView({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
+  const [newlyCreatedRecord, setNewlyCreatedRecord] = useState<ApiKeyRecord | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedPack, setCopiedPack] = useState(false);
 
   async function handleCreateKey(e: FormEvent) {
     e.preventDefault();
@@ -55,6 +57,7 @@ export function ApiKeysView({
         return;
       }
       setNewlyCreatedKey(data.rawKey);
+      setNewlyCreatedRecord(data.key ?? null);
       setName('');
       setSelectedEndpointIds([]);
       setScopeMode('all');
@@ -92,6 +95,36 @@ export function ApiKeysView({
       await navigator.clipboard.writeText(newlyCreatedKey);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked
+    }
+  }
+
+  async function copyClientPack() {
+    if (!newlyCreatedKey) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const clientName = newlyCreatedRecord?.name || 'Client';
+    const rateText =
+      !newlyCreatedRecord || newlyCreatedRecord.rateLimitPerMin === 0
+        ? 'Unlimited req/min'
+        : `${newlyCreatedRecord.rateLimitPerMin} req/min`;
+    const expiryText = newlyCreatedRecord?.expiresAt
+      ? new Date(newlyCreatedRecord.expiresAt).toLocaleDateString()
+      : 'Never';
+    const pack = [
+      `MovieBox API — Client Access Pack`,
+      `Client: ${clientName}`,
+      `Quota: ${rateText} | Expiry: ${expiryText}`,
+      `API Key: ${newlyCreatedKey}`,
+      `Base URL: ${origin}`,
+      `Live Tester Portal: ${origin}/tester`,
+      `Auth Header: x-api-key: ${newlyCreatedKey}`,
+      `Instant Test Link: ${origin}/api/v1/home?apiKey=${newlyCreatedKey}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(pack);
+      setCopiedPack(true);
+      setTimeout(() => setCopiedPack(false), 1500);
     } catch {
       // Clipboard blocked
     }
@@ -248,7 +281,7 @@ export function ApiKeysView({
             <code className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-emerald-200 dark:border-emerald-800 font-mono text-xs text-slate-900 dark:text-slate-100 break-all">
               {newlyCreatedKey}
             </code>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
               <button
                 type="button"
                 onClick={copyNewKey}
@@ -256,6 +289,14 @@ export function ApiKeysView({
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy Key'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={copyClientPack}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 whitespace-nowrap"
+              >
+                {copiedPack ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedPack ? 'Pack Copied' : 'Copy Client Pack'}</span>
               </button>
               <button
                 type="button"

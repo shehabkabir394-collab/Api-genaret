@@ -386,7 +386,7 @@ export function EndpointsStudioView({
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+                      slug: e.target.value.toLowerCase().replace(/[^a-z0-9/-]/g, '-'),
                     }))
                   }
                   placeholder="my-endpoint"
