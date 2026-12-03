@@ -120,6 +120,12 @@ export function ApiKeysView({
       `Live Tester Portal: ${origin}/tester`,
       `Auth Header: x-api-key: ${newlyCreatedKey}`,
       `Instant Test Link: ${origin}/api/v1/home?apiKey=${newlyCreatedKey}`,
+      ``,
+      `Available Endpoints (/api/v1/*):`,
+      `• Core: /home · /search?q=Inception · /suggest?q=Squid`,
+      `• Discovery: /trending · /ranking · /hot-search · /filter · /filter-options · /platform?platform=Netflix · /upcoming`,
+      `• Media: /details?title=Inception · /stream?title=Inception&se=0&ep=0 · /captions?title=Inception · /related · /comments · /staff?staffId=...`,
+      `• Sports & Utility: /sports/matches · /sports/leagues · /bottom-tabs · /app-info · /status`,
     ].join('\n');
     try {
       await navigator.clipboard.writeText(pack);
