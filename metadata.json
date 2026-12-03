@@ -1,0 +1,6 @@
+{
+  "name": "RouteGate",
+  "description": "API Endpoint Gateway, Source Code Studio, and Interactive /tester Console with server-side API key management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
